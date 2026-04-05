@@ -1,0 +1,37 @@
+# Python
+__pycache__/
+*.pyc
+*.pyo
+*.egg-info/
+.venv/
+venv/
+dist/
+build/
+
+# Env / secrets
+.env
+.env.*
+*.key
+*.pem
+
+# OS
+.DS_Store
+Thumbs.db
+
+# Editors
+.vscode/
+.idea/
+*.swp
+*.swo
+*~
+
+# Node / frontend
+ui-src/node_modules/
+ui-src/.vite/
+ui-src/dist/
+
+# Logs
+*.log
+
+# Project-local state — users shouldn't commit their own wikis/sessions into the repo
+# (they live in project directories outside the package)

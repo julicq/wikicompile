@@ -1,0 +1,21 @@
+[project]
+name = "wikicompile"
+version = "0.1.0"
+description = "Incrementally compile a raw/ corpus into a linked markdown wiki using an LLM"
+requires-python = ">=3.10"
+dependencies = [
+    "openai>=1.50.0",
+    "typer>=0.12.0",
+    "rich>=13.7.0",
+    "pypdf>=5.0.0",
+    "mcp>=1.0.0",
+    "fastapi>=0.110.0",
+    "uvicorn>=0.27.0",
+]
+
+[project.scripts]
+wikicompile = "wikicompile.cli:app"
+
+[build-system]
+requires = ["hatchling"]
+build-backend = "hatchling.build"
