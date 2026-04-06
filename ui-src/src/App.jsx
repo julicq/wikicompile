@@ -2,6 +2,7 @@ import { useCallback, useEffect, useState } from 'react';
 import { api } from './lib/api.js';
 import LibrarySidebar from './components/LibrarySidebar.jsx';
 import ChatPane from './components/ChatPane.jsx';
+import GraphView from './components/GraphView.jsx';
 import PageReader from './components/PageReader.jsx';
 import AdminModal from './components/AdminModal.jsx';
 
@@ -15,6 +16,7 @@ export default function App() {
   const [adminModal, setAdminModal] = useState(null); // { kind, ... }
   const [sidebarCollapsed, setSidebarCollapsed] = useState(false);
   const [sessionReloadTick, setSessionReloadTick] = useState(0);
+  const [centerView, setCenterView] = useState('chat'); // 'chat' | 'graph'
 
   const reloadCorpus = useCallback(async () => {
     const [i, p, c, s] = await Promise.all([
@@ -100,16 +102,49 @@ export default function App() {
         onDeleteSession={handleDeleteSession}
         onAdminAction={handleAdminAction}
       />
-      <ChatPane
-        session={activeSession}
-        sessions={sessions}
-        reloadTick={sessionReloadTick}
-        onOpenPage={handleOpenPage}
-        onSessionChange={handleSessionChange}
-        onNewSession={handleNewSession}
-        onSessionChanged={handleSessionChanged}
-        onSlashCommand={handleAdminAction}
-      />
+      <div className="center-pane">
+        <div className="view-toggle">
+          <button
+            className={`view-toggle__btn ${centerView === 'chat' ? 'active' : ''}`}
+            onClick={() => setCenterView('chat')}
+            title="Chat"
+          >
+            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8">
+              <path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z" />
+            </svg>
+          </button>
+          <button
+            className={`view-toggle__btn ${centerView === 'graph' ? 'active' : ''}`}
+            onClick={() => setCenterView('graph')}
+            title="Knowledge graph"
+          >
+            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8">
+              <circle cx="6" cy="6" r="3" />
+              <circle cx="18" cy="6" r="3" />
+              <circle cx="6" cy="18" r="3" />
+              <circle cx="18" cy="18" r="3" />
+              <line x1="8.5" y1="7.5" x2="15.5" y2="16.5" />
+              <line x1="15.5" y1="7.5" x2="8.5" y2="16.5" />
+              <line x1="6" y1="9" x2="6" y2="15" />
+              <line x1="18" y1="9" x2="18" y2="15" />
+            </svg>
+          </button>
+        </div>
+        {centerView === 'chat' ? (
+          <ChatPane
+            session={activeSession}
+            sessions={sessions}
+            reloadTick={sessionReloadTick}
+            onOpenPage={handleOpenPage}
+            onSessionChange={handleSessionChange}
+            onNewSession={handleNewSession}
+            onSessionChanged={handleSessionChanged}
+            onSlashCommand={handleAdminAction}
+          />
+        ) : (
+          <GraphView onOpenPage={handleOpenPage} />
+        )}
+      </div>
       {readerPageKey && (
         <PageReader
           pageKey={readerPageKey}

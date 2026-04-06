@@ -17,11 +17,18 @@ export const api = {
     fetch(`/api/search?q=${encodeURIComponent(q)}&limit=${limit}`).then(json),
   categories: () => fetch('/api/categories').then(json),
   aliases: () => fetch('/api/aliases').then(json),
+  graph: () => fetch('/api/graph').then(json),
 
   sessions: () => fetch('/api/sessions').then(json),
   session: (name) => fetch(`/api/sessions/${name}`).then(json),
   deleteSession: (name) =>
     fetch(`/api/sessions/${name}`, { method: 'DELETE' }).then(json),
+
+  upload: (files) => {
+    const form = new FormData();
+    for (const f of files) form.append('files', f);
+    return fetch('/api/upload', { method: 'POST', body: form }).then(json);
+  },
 
   clip: (url, download_images = false) =>
     fetch('/api/clip', {

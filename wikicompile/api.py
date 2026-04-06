@@ -9,7 +9,7 @@ import urllib.parse
 from pathlib import Path
 from typing import Any
 
-from fastapi import FastAPI, HTTPException, Query
+from fastapi import FastAPI, HTTPException, Query, UploadFile, File
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import FileResponse, StreamingResponse
 from fastapi.staticfiles import StaticFiles
@@ -190,6 +190,55 @@ def create_app(project_root: Path, ui_dir: Path | None = None) -> FastAPI:
     def aliases() -> dict[str, str]:
         return load_state(_root()).aliases
 
+    @app.get("/api/graph")
+    def graph() -> dict:
+        """Return nodes and edges for a knowledge-graph visualisation."""
+        import re
+        root = _root()
+        state = load_state(root)
+        wiki = root / "wiki"
+        wikilink_re = re.compile(r"\[\[([^\]|]+)(?:\|[^\]]*)?\]\]")
+
+        # Build page_keys set and nodes list.
+        page_keys: dict[str, dict] = {}
+        for rec in state.sources.values():
+            key = rec.summary_page.removesuffix(".md")
+            page_keys[key] = {"id": key, "title": rec.title, "kind": "article", "categories": rec.categories}
+        for skey, stub in state.stubs.items():
+            page_keys[skey] = {"id": skey, "title": stub.title or stub.term, "kind": "stub", "categories": []}
+        for cat in state.categories:
+            ckey = f"categories/{cat}"
+            page_keys[ckey] = {"id": ckey, "title": cat, "kind": "category", "categories": []}
+
+        # Resolve helper (same logic as lint).
+        from .compiler import slugify
+        def _resolve(target: str) -> str | None:
+            t = target.strip().removesuffix(".md")
+            if t in page_keys:
+                return t
+            mapped = state.aliases.get(t.lower())
+            if mapped and mapped in page_keys:
+                return mapped
+            candidate = f"pages/{slugify(t)}"
+            if candidate in page_keys:
+                return candidate
+            return None
+
+        edges: list[dict] = []
+        seen_edges: set[tuple[str, str]] = set()
+        for md in wiki.rglob("*.md"):
+            src = str(md.relative_to(wiki)).removesuffix(".md")
+            if src not in page_keys:
+                continue
+            text = md.read_text(encoding="utf-8", errors="replace")
+            for m in wikilink_re.finditer(text):
+                resolved = _resolve(m.group(1))
+                if resolved and resolved != src and (src, resolved) not in seen_edges:
+                    seen_edges.add((src, resolved))
+                    edges.append({"source": src, "target": resolved})
+
+        return {"nodes": list(page_keys.values()), "edges": edges}
+
     # -----------------------------------------------------------------------
     # Sessions + chat
     # -----------------------------------------------------------------------
@@ -290,6 +339,34 @@ def create_app(project_root: Path, ui_dir: Path | None = None) -> FastAPI:
             "images_downloaded": result.images_downloaded,
             "images_skipped": result.images_skipped,
         }
+
+    ALLOWED_EXTENSIONS = {".md", ".txt", ".markdown", ".rst", ".org", ".html", ".htm", ".pdf"}
+
+    @app.post("/api/upload")
+    async def upload(files: list[UploadFile] = File(...)):
+        """Upload one or more files into raw/."""
+        root = _root()
+        raw_dir = root / "raw"
+        raw_dir.mkdir(parents=True, exist_ok=True)
+        saved = []
+        rejected = []
+        for f in files:
+            name = Path(f.filename).name  # strip any directory components
+            suffix = Path(name).suffix.lower()
+            if suffix not in ALLOWED_EXTENSIONS:
+                rejected.append({"name": name, "reason": f"unsupported type: {suffix}"})
+                continue
+            # Prevent overwrites of existing files by appending a counter.
+            dest = raw_dir / name
+            counter = 1
+            while dest.exists():
+                stem = Path(name).stem
+                dest = raw_dir / f"{stem}_{counter}{suffix}"
+                counter += 1
+            content = await f.read()
+            dest.write_bytes(content)
+            saved.append({"name": dest.name, "size": len(content)})
+        return {"saved": saved, "rejected": rejected}
 
     @app.post("/api/admin/compile")
     def admin_compile() -> dict:

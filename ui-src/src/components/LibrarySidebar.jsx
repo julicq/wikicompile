@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import { api } from '../lib/api.js';
 
 const ADMIN_BUTTONS = [
@@ -9,6 +9,8 @@ const ADMIN_BUTTONS = [
   { kind: 'backfill-aliases', label: 'Backfill' },
   { kind: 'clip', label: 'Clip URL' },
 ];
+
+const ACCEPTED_EXTENSIONS = ['.md', '.txt', '.markdown', '.rst', '.org', '.html', '.htm', '.pdf'];
 
 export default function LibrarySidebar({
   info,
@@ -28,6 +30,62 @@ export default function LibrarySidebar({
   const [searching, setSearching] = useState(false);
   const [expandedCats, setExpandedCats] = useState(new Set());
   const searchBoxRef = useRef(null);
+  const fileInputRef = useRef(null);
+  const [dragOver, setDragOver] = useState(false);
+  const [uploadState, setUploadState] = useState(null); // null | 'uploading' | { saved, rejected }
+  const dragCounter = useRef(0);
+
+  const handleFiles = useCallback(async (fileList) => {
+    const files = Array.from(fileList).filter((f) => {
+      const ext = '.' + f.name.split('.').pop().toLowerCase();
+      return ACCEPTED_EXTENSIONS.includes(ext);
+    });
+    if (files.length === 0) {
+      setUploadState({ saved: [], rejected: [{ name: '(all files)', reason: 'no supported formats' }] });
+      setTimeout(() => setUploadState(null), 3000);
+      return;
+    }
+    setUploadState('uploading');
+    try {
+      const result = await api.upload(files);
+      setUploadState(result);
+      setTimeout(() => setUploadState(null), 4000);
+    } catch (err) {
+      setUploadState({ saved: [], rejected: [{ name: 'upload', reason: String(err) }] });
+      setTimeout(() => setUploadState(null), 4000);
+    }
+  }, []);
+
+  // Global drag-and-drop (works even when sidebar is collapsed)
+  useEffect(() => {
+    const onDragEnter = (e) => {
+      e.preventDefault();
+      dragCounter.current++;
+      if (dragCounter.current === 1) setDragOver(true);
+    };
+    const onDragOver = (e) => e.preventDefault();
+    const onDragLeave = (e) => {
+      e.preventDefault();
+      dragCounter.current--;
+      if (dragCounter.current <= 0) { dragCounter.current = 0; setDragOver(false); }
+    };
+    const onDrop = (e) => {
+      e.preventDefault();
+      dragCounter.current = 0;
+      setDragOver(false);
+      if (e.dataTransfer.files.length) handleFiles(e.dataTransfer.files);
+    };
+    document.addEventListener('dragenter', onDragEnter);
+    document.addEventListener('dragover', onDragOver);
+    document.addEventListener('dragleave', onDragLeave);
+    document.addEventListener('drop', onDrop);
+    return () => {
+      document.removeEventListener('dragenter', onDragEnter);
+      document.removeEventListener('dragover', onDragOver);
+      document.removeEventListener('dragleave', onDragLeave);
+      document.removeEventListener('drop', onDrop);
+    };
+  }, [handleFiles]);
 
   // Debounced search
   useEffect(() => {
@@ -282,6 +340,45 @@ export default function LibrarySidebar({
         </section>
       </div>
 
+      <div className="library__dropzone-area">
+        <input
+          ref={fileInputRef}
+          type="file"
+          multiple
+          accept={ACCEPTED_EXTENSIONS.join(',')}
+          style={{ display: 'none' }}
+          onChange={(e) => { if (e.target.files.length) handleFiles(e.target.files); e.target.value = ''; }}
+        />
+        <button
+          className="library__dropzone-btn"
+          onClick={() => fileInputRef.current?.click()}
+        >
+          <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8">
+            <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4" />
+            <polyline points="17 8 12 3 7 8" />
+            <line x1="12" y1="3" x2="12" y2="15" />
+          </svg>
+          Upload files
+        </button>
+        {uploadState === 'uploading' && (
+          <div className="library__upload-status uploading">Uploading...</div>
+        )}
+        {uploadState && uploadState !== 'uploading' && (
+          <div className="library__upload-status">
+            {uploadState.saved.length > 0 && (
+              <span className="library__upload-ok">
+                {uploadState.saved.length} file{uploadState.saved.length > 1 ? 's' : ''} added
+              </span>
+            )}
+            {uploadState.rejected.length > 0 && (
+              <span className="library__upload-err">
+                {uploadState.rejected.length} rejected
+              </span>
+            )}
+          </div>
+        )}
+      </div>
+
       <div className="library__actions">
         {ADMIN_BUTTONS.map((b) => (
           <button
@@ -293,6 +390,20 @@ export default function LibrarySidebar({
           </button>
         ))}
       </div>
+
+      {dragOver && (
+        <div className="dropzone-overlay">
+          <div className="dropzone-overlay__inner">
+            <svg width="32" height="32" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.5">
+              <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4" />
+              <polyline points="17 8 12 3 7 8" />
+              <line x1="12" y1="3" x2="12" y2="15" />
+            </svg>
+            <div className="dropzone-overlay__text">Drop files into raw/</div>
+            <div className="dropzone-overlay__hint">.pdf .md .txt .html .rst .org</div>
+          </div>
+        </div>
+      )}
     </aside>
   );
 }
