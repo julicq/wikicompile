@@ -35,3 +35,4 @@ ui-src/dist/
 
 # Project-local state — users shouldn't commit their own wikis/sessions into the repo
 # (they live in project directories outside the package)
+data/

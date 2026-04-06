@@ -739,6 +739,11 @@ a { color: inherit; text-decoration: none; }
   background: var(--brass-glow);
 }
 
+.graph-toolbar__actions {
+  display: flex;
+  gap: 4px;
+}
+
 .graph-btn {
   display: flex;
   align-items: center;
