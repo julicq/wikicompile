@@ -26,6 +26,27 @@ Optional model override (default: `gpt-5.4-nano`):
 export WIKICOMPILE_MODEL=gpt-4o-mini
 ```
 
+### Docker
+
+```bash
+# Build and run with docker compose
+echo "OPENAI_API_KEY=sk-..." > .env
+docker compose up -d
+
+# Or run directly
+docker build -t wikicompile .
+docker run -p 8765:8765 -v ./data:/data -e OPENAI_API_KEY=sk-... wikicompile
+```
+
+The container auto-initializes the project on first run. Drop files into `./data/raw/` and use the web UI at `http://localhost:8765`.
+
+You can also run CLI commands inside the container:
+
+```bash
+docker compose exec wikicompile wikicompile compile -p /data
+docker compose exec wikicompile wikicompile ask "your question" -p /data
+```
+
 ---
 
 ## Quickstart

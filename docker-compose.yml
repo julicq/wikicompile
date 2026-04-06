@@ -1,0 +1,11 @@
+services:
+  wikicompile:
+    build: .
+    ports:
+      - "8765:8765"
+    volumes:
+      - ./data:/data
+    environment:
+      - OPENAI_API_KEY=${OPENAI_API_KEY}
+      # Optional: override the default model
+      # - WIKICOMPILE_MODEL=gpt-4o-mini
